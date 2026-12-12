@@ -74,6 +74,8 @@ Windows va dividido en varios volúmenes de 1,9 GB.
 |---|---|
 | `IaFrame-X.Y.Z-windows-x64.7z.001`, `.002`, `.003`… | Volúmenes del paquete. **Se necesitan todos** |
 | `SHA256SUMS-windows.txt` | Huellas SHA-256 de cada volumen, para comprobar que la descarga está completa y sin alterar |
+| `IaFrame-dependencias-X.Y.Z.7z.001`… | Carpeta `dependencias` (modelos de IA), **cifrada**. La contraseña la entrega soporte junto con la licencia. No va en todas las releases: use la de la release más reciente que la incluya (las notas de cada versión indican si necesita una nueva) |
+| `SHA256SUMS-dependencias.txt` | Huellas SHA-256 de los volúmenes de `dependencias` |
 
 > **¿Por qué descargar todos los volúmenes si solo se abre el `.001`?** El paquete es un único archivo comprimido partido en
 > trozos. Al abrir el `.001`, 7-Zip lee los demás volúmenes automáticamente. Si falta uno, la extracción falla.
@@ -88,10 +90,11 @@ carpeta**, por ejemplo `C:\Descargas\IaFrame`.
 Con [GitHub CLI](https://cli.github.com/) (`winget install --id GitHub.cli -e`). No necesita cuenta:
 
 ```powershell
-gh release download v4.0.0 --repo yersisaul/iaframe-releases --pattern "IaFrame-*" --pattern "SHA256SUMS-windows.txt" --dir C:\Descargas\IaFrame
+gh release download v4.0.1 --repo yersisaul/iaframe-releases --pattern "IaFrame-*" --pattern "SHA256SUMS-*" --dir C:\Descargas\IaFrame
 ```
 
-Cambie `v4.0.0` por la versión que quiera instalar.
+Cambie `v4.0.1` por la versión que quiera instalar. Descarga el programa y, si la release la incluye, la carpeta `dependencias`.
+Para comprobar las huellas de `dependencias`, repita el script de abajo cambiando el archivo por `SHA256SUMS-dependencias.txt`.
 
 ### Verificar la descarga
 
@@ -125,14 +128,14 @@ Get-ChildItem C:\Descargas\IaFrame | Unblock-File
    `IaFrame-X.Y.Z`. Desde PowerShell:
 
    ```powershell
-   & "C:\Program Files\7-Zip\7z.exe" x C:\Descargas\IaFrame\IaFrame-4.0.0-windows-x64.7z.001 -oC:\Descargas\IaFrame
+   & "C:\Program Files\7-Zip\7z.exe" x C:\Descargas\IaFrame\IaFrame-4.0.1-windows-x64.7z.001 -oC:\Descargas\IaFrame
    ```
 
 2. **Copiar a la carpeta definitiva.** Copie el **contenido** de `IaFrame-X.Y.Z`, no la carpeta en sí, a `C:\IaFrame`:
 
    ```powershell
    New-Item -ItemType Directory -Force C:\IaFrame | Out-Null
-   Copy-Item C:\Descargas\IaFrame\IaFrame-4.0.0\* C:\IaFrame -Recurse -Force
+   Copy-Item C:\Descargas\IaFrame\IaFrame-4.0.1\* C:\IaFrame -Recurse -Force
    ```
 
    Debe quedar así:
@@ -149,8 +152,17 @@ Get-ChildItem C:\Descargas\IaFrame | Unblock-File
    Puede usar otra carpeta. En ese caso, cambie `C:\IaFrame` por su ruta en todos los comandos de este manual. Evite carpetas
    sincronizadas (OneDrive) y rutas de red.
 
-3. **Añadir la carpeta `dependencias\`.** Contiene los modelos de IA y los datos de trabajo. **No viene en el paquete**: la entrega
-   soporte por separado. Cópiela en `C:\IaFrame\dependencias\`.
+3. **Añadir la carpeta `dependencias\`.** Contiene los modelos de IA y es **imprescindible**. Viene en un archivo aparte, cifrado:
+   `IaFrame-dependencias-X.Y.Z.7z.001` (ver [§2](#2-descarga-y-verificación)). Pida a soporte la contraseña, que se entrega junto con la licencia, y
+   extráigala directamente en `C:\IaFrame`:
+
+   ```powershell
+   & "C:\Program Files\7-Zip\7z.exe" x C:\Descargas\IaFrame\IaFrame-dependencias-4.0.1.7z.001 -oC:\IaFrame
+   ```
+
+   7-Zip pide la contraseña y crea `C:\IaFrame\dependencias\`, con `weights\` dentro. Con el clic derecho → *7-Zip* →
+   *Extraer archivos…* también funciona: elija `C:\IaFrame` como destino. La carpeta trae todos los modelos, así que el equipo **no
+   necesita internet** para arrancar. Solo necesita red hacia IaFrameCore y las cámaras.
 
 4. **Crear el archivo `.env`** con la configuración (siguiente sección).
 
@@ -333,6 +345,17 @@ Se conservan la configuración, la licencia, el alta en IaFrameCore y los modelo
 **No borre** `.env`, `dependencias\`, `Licencia.lic`, `estado_host.json` ni la base de datos local. Son los archivos que crea el programa
 y los que añadió usted.
 
+**Si las notas de la versión piden una carpeta `dependencias` nueva** (la 4.0.1 la pide), haga también esto con el programa detenido, entre los pasos de
+"Reemplazar" y "Arrancar":
+
+```powershell
+Rename-Item C:\IaFrame\dependencias dependencias.anterior
+& "C:\Program Files\7-Zip\7z.exe" x C:\Descargas\IaFrame\IaFrame-dependencias-4.0.1.7z.001 -oC:\IaFrame
+```
+
+Si la carpeta anterior tenía datos de eventos (`data_events\`, `thumbnails\`), muévalos a la nueva. Cuando todo funcione, borre
+`dependencias.anterior`. La primera vez, IaFrame vuelve a preparar los modelos para la GPU (varios minutos).
+
 ---
 
 ## 9. Desinstalar
@@ -357,6 +380,7 @@ Después puede borrar `C:\IaFrame`. Si piensa reinstalar en el mismo equipo, gua
 |---|---|
 | 7-Zip: *No se puede abrir el archivo como archivo* o *Final de datos inesperado* | Falta un volumen o está incompleto. Compruebe las huellas ([§2](#verificar-la-descarga)) y vuelva a descargar el que falle. Todos los volúmenes deben estar en la misma carpeta |
 | Windows no abre el `.001` | Windows no trae soporte para volúmenes `.7z`. Instale 7-Zip y use *7-Zip → Extraer aquí* |
+| 7-Zip: *Contraseña incorrecta* o *No se puede abrir el archivo cifrado* en `IaFrame-dependencias-…` | La contraseña no es la de esa versión de `dependencias`, o se copió con espacios de más. Escríbala a mano o pídala de nuevo a soporte |
 | Aviso de SmartScreen *Windows protegió su PC* al ejecutar algo | Archivos marcados como descargados de Internet. Ejecute `Unblock-File` ([§2](#quitar-la-marca-de-descargado-de-internet)) sobre la descarga y vuelva a descomprimir |
 
 ### Instalación del servicio
@@ -380,6 +404,7 @@ Después puede borrar `C:\IaFrame`. Si piensa reinstalar en el mismo equipo, gua
 | No se puede conectar con IaFrameCore / errores de registro | Revise `IAFRAME_CORE_URL`, la conexión de red, el proxy o el firewall hacia el servidor. El servicio reintenta solo cada 30 s |
 | Token de enrolamiento rechazado o caducado | Cree un token nuevo en la web, cámbielo en `.env` y reinicie (`detener` + `iniciar`). Después del alta el token ya no se usa |
 | `torch.cuda.is_available()` es `False`, o no se usa la GPU | Driver NVIDIA anterior a 580, GPU no soportada (Pascal o anterior) o driver dañado. Actualice el driver desde nvidia.com y reinicie el equipo |
+| El log muestra que no encuentra un modelo (`No such file`, `no existe`) en `dependencias/weights/...` | Falta la carpeta `dependencias` o es de una versión anterior. Extraiga la de la release indicada en las notas de la versión ([§3](#3-instalación), paso 3). Debe quedar en `C:\IaFrame\dependencias\weights\`, sin una carpeta `dependencias` dentro de otra |
 | El primer arranque tarda mucho | Normal: preparación de los modelos para la GPU y análisis del antivirus ([§7](#7-comprobar-que-funciona)) |
 | `Salud: sin respuesta o 503` justo después de arrancar | El programa aún está arrancando o preparando modelos. Espere unos minutos y repita `estado` |
 | El programa se reinicia cada ~30 s | Revise el final de `log_file.log`: el motivo aparece justo antes de cada reinicio |
